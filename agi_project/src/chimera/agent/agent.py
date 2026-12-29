@@ -1,7 +1,5 @@
-
 import json
 from typing import TYPE_CHECKING, Any
-
 from ..cognitive_core.interfaces import CognitiveCore
 from .memory import Experience, VectorEpisodicMemory, WorkingMemory
 from .tool_user import ToolRegistry, WebSearchTool

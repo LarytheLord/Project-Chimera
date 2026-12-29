@@ -44,13 +44,9 @@ class ConsciousnessAwareAgent:
         # Consciousness parameters
         self.consciousness_weight = 0.3  # How much consciousness affects decision making
         self.self_reflection_enabled = True
-        self.introspection_frequency = 10  # Perform introspection every 10 cycles
-        self.cycle_count = 0
         
     def _think(self, observation: Any) -> Any:
         """Enhanced thinking process with consciousness awareness"""
-        self.cycle_count += 1
-        
         # Get context from working memory and relevant memories from episodic memory
         context = self.working_memory.get_context()
         query_text = json.dumps(observation)
@@ -58,7 +54,7 @@ class ConsciousnessAwareAgent:
         
         # Get consciousness insights
         consciousness_insights = {}
-        if self.self_reflection_enabled and self.cycle_count % self.introspection_frequency == 0:
+        if self.self_reflection_enabled:
             consciousness_insights = self.consciousness_integration.get_consciousness_insights()
         
         # Build the prompt with consciousness information
@@ -118,12 +114,26 @@ class ConsciousnessAwareAgent:
         
         # Add consciousness insights if available
         if consciousness_insights:
+            self_model = consciousness_insights.get("self_model_snapshot", {})
+            repeated_action = self_model.get("repeated_recent_action")
+            error_rate = self_model.get("recent_action_error_rate", 0.0)
+            guidance = [
+                "Use these observations when choosing the next action.",
+                "If recent actions failed, adapt your approach using the failure details.",
+                "If one tool has been repeated, consider another available tool when it better fits the task.",
+                f"Recent action error rate: {error_rate:.0%}.",
+            ]
+            if repeated_action:
+                guidance.append(
+                    f"The last five actions repeatedly used '{repeated_action}'; consider whether another approach fits better."
+                )
             prompt_parts.extend([
                 f"**Self-Reflection & Introspection Results:**\n",
                 f"Self-Model Snapshot: {consciousness_insights.get('self_model_snapshot', {})}\n",
                 f"Self-Awareness Metrics: {consciousness_insights.get('self_awareness_metrics', {})}\n",
                 f"Suggested Improvements: {consciousness_insights.get('suggested_improvements', [])}\n",
                 f"Metacognitive Insights: {consciousness_insights.get('metacognitive_insights', [])}\n",
+                f"Self-awareness guidance: {' '.join(guidance)}\n",
             ])
         
         # Add available tools
@@ -180,6 +190,7 @@ class ConsciousnessAwareAgent:
             outcome = {"source_tool": tool.name, "data": {"text_data": result}, "is_error": False}
         except Exception as e:
             outcome = {"source_tool": action.get("tool_name", "unknown_tool"), "data": {"text_data": str(e)}, "is_error": True}
+        self.consciousness_integration.record_action_outcome(action, outcome)
         return outcome
 
     def run_main_loop(self, initial_observation: Any):

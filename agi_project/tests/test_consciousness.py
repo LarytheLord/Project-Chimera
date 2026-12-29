@@ -5,6 +5,7 @@ import pytest
 from src import ConsciousnessIntegration
 from src import NarcissusConsciousnessCore
 from src import CognitiveCore
+from src.chimera.consciousness.conscious_agent import ConsciousnessAwareAgent
 
 
 class FakeVectorEpisodicMemory:
@@ -102,3 +103,52 @@ def test_consciousness_with_mock_agent(tmp_path):
         {"process": "decision_making", "optimization": "parallel_evaluation"}
     )
     assert "risk_assessment" in simulation
+
+
+def test_action_outcomes_are_available_to_self_model(tmp_path):
+    consciousness_core = NarcissusConsciousnessCore(
+        cognitive_core=TestCognitiveCore(),
+        memory_db_path=str(tmp_path),
+    )
+    integration = ConsciousnessIntegration(consciousness_core)
+
+    for is_error in (False, True, False, False, True):
+        integration.record_action_outcome(
+            {"tool_name": "web_search"},
+            {
+                "is_error": is_error,
+                "data": {"text_data": "search result" if not is_error else "failed"},
+            },
+        )
+
+    self_model = integration.get_consciousness_insights()["self_model_snapshot"]
+    assert self_model["repeated_recent_action"] == "web_search"
+    assert self_model["recent_action_error_rate"] == 0.4
+    assert len(self_model["recent_actions"]) == 5
+
+
+def test_action_prompt_uses_self_awareness_insights():
+    class FakeToolRegistry:
+        def get_tool_schemas(self):
+            return "{}"
+
+    agent = ConsciousnessAwareAgent.__new__(ConsciousnessAwareAgent)
+    agent.tool_registry = FakeToolRegistry()
+    prompt = agent._build_consciousness_aware_prompt(
+        observation={"task": "continue"},
+        context=[],
+        recalled_memories=[],
+        consciousness_insights={
+            "self_model_snapshot": {
+                "repeated_recent_action": "web_search",
+                "recent_action_error_rate": 0.4,
+            },
+            "self_awareness_metrics": {"self_modeling_depth": 0.1},
+            "suggested_improvements": ["try another approach"],
+            "metacognitive_insights": [],
+        },
+    )
+
+    assert "web_search" in prompt
+    assert "Recent action error rate: 40%" in prompt
+    assert "try another approach" in prompt

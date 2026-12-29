@@ -29,6 +29,7 @@ class SelfModelingEngine:
     
     def __init__(self):
         self.cognitive_states: List[CognitiveState] = []
+        self.action_history: List[Dict[str, Any]] = []
         self.personal_patterns = {}
         self.capability_assessment = {}
         self.bias_identification = {}
@@ -39,6 +40,19 @@ class SelfModelingEngine:
         
         # Update personal patterns based on this state
         self._update_personal_patterns(state)
+
+    def record_action_outcome(self, action: Dict[str, Any], outcome: Dict[str, Any]):
+        """Keep a bounded history of actions and their outcomes for introspection."""
+        entry = {
+            "tool_name": action.get("tool_name", "unknown"),
+            "is_error": bool(outcome.get("is_error", False)),
+            "outcome_summary": str(
+                outcome.get("data", {}).get("text_data", "")
+            )[:200],
+            "timestamp": time.time(),
+        }
+        self.action_history.append(entry)
+        del self.action_history[:-20]
         
     def _update_personal_patterns(self, state: CognitiveState):
         """Identify patterns in the AGI's cognition over time"""
@@ -56,10 +70,28 @@ class SelfModelingEngine:
         """Return the current self-model"""
         return {
             "cognitive_states_count": len(self.cognitive_states),
+            "recent_actions": list(self.action_history),
+            "repeated_recent_action": self._get_repeated_recent_action(),
+            "recent_action_error_rate": self._get_recent_action_error_rate(),
             "personal_patterns": self.personal_patterns,
             "capability_assessment": self.capability_assessment,
             "bias_identification": self.bias_identification
         }
+
+    def _get_repeated_recent_action(self) -> Optional[str]:
+        recent = self.action_history[-5:]
+        if len(recent) < 3:
+            return None
+        names = [entry["tool_name"] for entry in recent]
+        if len(set(names)) == 1:
+            return names[0]
+        return None
+
+    def _get_recent_action_error_rate(self) -> float:
+        recent = self.action_history[-5:]
+        if not recent:
+            return 0.0
+        return sum(entry["is_error"] for entry in recent) / len(recent)
     
     def identify_cognitive_patterns(self) -> List[str]:
         """Identify significant cognitive patterns in the AGI's behavior"""
@@ -261,6 +293,10 @@ class NarcissusConsciousnessCore:
             # and store it in the episodic memory
             
         return state
+
+    def record_action_outcome(self, action: Dict[str, Any], outcome: Dict[str, Any]):
+        """Record an agent action and its result in the self-model."""
+        self.self_model.record_action_outcome(action, outcome)
     
     def perform_introspective_analysis(self) -> Dict[str, Any]:
         """Perform a deep analysis of the AGI's cognitive patterns and self-model"""

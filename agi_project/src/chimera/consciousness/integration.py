@@ -52,6 +52,11 @@ class ConsciousnessIntegration:
             return {}
             
         return self.consciousness.perform_introspective_analysis()
+
+    def record_action_outcome(self, action: Dict[str, Any], outcome: Dict[str, Any]):
+        """Pass the agent's action result to Narcissus for future prompts."""
+        if self.consciousness_enabled:
+            self.consciousness.record_action_outcome(action, outcome)
     
     def simulate_cognitive_change(self, description: str, parameters: Dict[str, Any]) -> Dict[str, Any]:
         """Use consciousness system to simulate a cognitive change"""
