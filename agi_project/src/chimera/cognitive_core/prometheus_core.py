@@ -7,7 +7,7 @@ from .interfaces import CognitiveCore
 
 DEFAULT_GEMINI_API_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
-    "gemini-pro:generateContent"
+    "gemini-3.8-flash:generateContent"
 )
 
 
@@ -22,6 +22,7 @@ class PrometheusCognitiveCore(CognitiveCore):
         self.api_key = api_key or os.environ.get("CHIMERA_LLM_API_KEY")
         if not self.api_key:
             raise ValueError("CHIMERA_LLM_API_KEY environment variable required.")
+        self.request_timeout = float(os.environ.get("CHIMERA_LLM_TIMEOUT", "120"))
         # The API key for Gemini is not a Bearer token, it's passed as a query parameter.
         self.client = httpx.Client(params={"key": self.api_key})
 
@@ -51,35 +52,49 @@ class PrometheusCognitiveCore(CognitiveCore):
                 "parts": [{"text": prompt}]
             }],
             "generationConfig": {
-                "temperature": temperature
+                "temperature": temperature,
+                "responseMimeType": "application/json"
             }
         }
 
+        response = None
+        for attempt in range(2):
+            try:
+                response = self.client.post(
+                    self.api_url,
+                    headers=headers,
+                    json=payload,
+                    timeout=self.request_timeout,
+                )
+                break
+            except httpx.TimeoutException as e:
+                if attempt == 0:
+                    print(
+                        f"Gemini request timed out after {self.request_timeout:g}s; retrying once."
+                    )
+                    continue
+                return f"Error: Gemini request timed out after two attempts ({self.request_timeout:g}s each): {e}"
+            except httpx.RequestError as e:
+                return f"Error: API request failed: {e}"
+
         try:
-            response = self.client.post(self.api_url, headers=headers, json=payload, timeout=60.0)
             response.raise_for_status()  # Raise an exception for bad status codes (4xx or 5xx)
-            
             response_data = response.json()
-            
-            # Defensive parsing of the response JSON
+
             candidates = response_data.get('candidates', [])
             if not candidates:
                 return "Error: No candidates found in API response."
-            
+
             content = candidates[0].get('content', {})
             parts = content.get('parts', [])
             if not parts:
                 return "Error: No parts found in API response content."
 
             generated_text = parts[0].get('text', 'Error: No text found in API response part.')
-            
             print(f"\n--- Prometheus Engine (Temp: {temperature}) generated response ---")
             print(generated_text)
             print("--- End of response ---\n")
             return generated_text
-
-        except httpx.RequestError as e:
-            return f"Error: API request failed: {e}"
         except json.JSONDecodeError:
             return f"Error: Failed to decode JSON response: {response.text}"
         except Exception as e:

@@ -250,7 +250,7 @@ class NarcissusConsciousnessCore:
         self.simulation_framework = SelfSimulationFramework(cognitive_core)
         
         # Connect to the existing memory system
-        self.episodic_memory = VectorEpisodicMemory(db_path=memory_db_path)
+        self.episodic_memory = VectorEpisodicMemory(persist_path=memory_db_path)
         self.working_memory = WorkingMemory()
         
         # Enable self-monitoring

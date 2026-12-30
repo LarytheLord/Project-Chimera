@@ -2,6 +2,10 @@
 
 A modular cognitive architecture for building self-aware AI agents. Chimera combines episodic memory, metacognitive self-reflection, tool use, and reinforcement learning into a unified framework — all running on free-tier APIs and local CPU models.
 
+See the [agent connection graph](agi_project/AGENT_ARCHITECTURE.md) for the runtime variants, shared components, feedback paths, and the separate LangGraph prototype.
+
+The parallel LangChain/LangGraph implementation lives in [`agi_project/src/chimera_lang`](agi_project/src/chimera_lang/README.md) and runs as `python -m chimera_lang`.
+
 ```
          ┌─────────────────────────────────────────────────┐
          │              Project Chimera                     │

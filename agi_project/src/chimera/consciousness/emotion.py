@@ -19,7 +19,11 @@ class EmotionDetector:
             # Classification returns a list of lists of dicts
             results = self.classifier(text[:512]) # Truncate to model's max length
             # Convert to a flat dictionary: {label: score}
-            emotions = {res['label']: res['score'] for res in results[0]}
+            if not results:
+                return {"neutral": 1.0}
+            if isinstance(results[0], list):
+                results = results[0]
+            emotions = {res['label']: res['score'] for res in results}
             return emotions
         except Exception as e:
             print(f"Error during emotion detection: {e}")

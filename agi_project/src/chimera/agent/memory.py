@@ -3,6 +3,7 @@
 import json
 from collections import deque
 import os
+import time
 from typing import Any, List, NamedTuple
 # Placeholder for protobuf messages
 # from ..protos import core_pb2
@@ -89,7 +90,8 @@ class VectorEpisodicMemory:
         metadata = {
             "observation_text": json.dumps(experience.observation),
             "action_text": json.dumps(experience.action),
-            "outcome_text": json.dumps(experience.outcome)
+            "outcome_text": json.dumps(experience.outcome),
+            "created_at": time.time(),
         }
 
         # Chroma will compute embeddings via the provided embedding function
@@ -127,3 +129,31 @@ class VectorEpisodicMemory:
 
         print(f"--- Recalled {len(recalled_experiences)} experiences for query: '{query}' ---")
         return recalled_experiences
+
+    def recall_recent(self, top_k: int = 5) -> List[Experience]:
+        """Return the most recently stored experiences, newest first."""
+        try:
+            records = self.store.get(include=["metadatas"])
+        except Exception:
+            return []
+
+        recent = []
+        for index, metadata in enumerate(records.get("metadatas") or []):
+            metadata = metadata or {}
+            try:
+                experience = Experience(
+                    observation=json.loads(metadata.get("observation_text", "null") or "null"),
+                    action=json.loads(metadata.get("action_text", "null") or "null"),
+                    outcome=json.loads(metadata.get("outcome_text", "null") or "null"),
+                )
+                # Older records have no timestamp; retain their collection order
+                # as a fallback behind records written by the updated code.
+                created_at = float(metadata.get("created_at", 0) or 0)
+                recent.append((created_at, index, experience))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+
+        recent.sort(key=lambda row: (row[0], row[1]), reverse=True)
+        experiences = [row[2] for row in recent[:top_k]]
+        print(f"--- Recalled {len(experiences)} most recent experiences ---")
+        return experiences

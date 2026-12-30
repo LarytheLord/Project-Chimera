@@ -14,7 +14,7 @@ class Agent:
         self.cognitive_core = cognitive_core
         self.tool_registry = tool_registry
         self.working_memory = WorkingMemory()
-        self.episodic_memory = VectorEpisodicMemory(db_path=db_path)
+        self.episodic_memory = VectorEpisodicMemory(persist_path=db_path)
         self.rlhf_oracle = rlhf_oracle
         self.num_candidates = num_candidates
         # Ensure WebSearchTool is registered
@@ -79,10 +79,10 @@ class Agent:
         try:
             action = json.loads(best_action_json)
         except (json.JSONDecodeError, TypeError):
-            action = {
-                "tool_name": "error_handler",
-                "arguments": {"error_message": "Invalid JSON response from cognitive core or oracle."}
-            }
+            raise RuntimeError(
+                "Cognitive core did not return a JSON tool action. "
+                f"Response was: {best_action_json}"
+            )
         return action
 
     def _act(self, action: Any) -> Any:
