@@ -1,103 +1,132 @@
-# Chimera AGI — Source Package
+# Chimera AGI - Source Package
 
-This directory contains the core Python package (`src/chimera/`) and all supporting infrastructure.
+This directory contains the original `src/chimera/` package and the LangChain/LangGraph `src/chimera_lang/` package.
 
 > For the full project overview, architecture diagrams, and quickstart guide, see the [root README](../README.md).
 
 ## Directory Layout
 
 ```
-agi-project/
-├── src/chimera/                 # The core package (importable as `chimera.*`)
-│   ├── cognitive_core/          # Prometheus — LLM abstraction
-│   │   ├── interfaces.py        #   CognitiveCore ABC (implement this for new LLM backends)
-│   │   ├── prometheus_core.py   #   Gemini 1.5 Flash implementation
-│   │   ├── model.py             #   JAX/Flax local model (placeholder)
-│   │   └── data_loader.py       #   Data preprocessing (placeholder)
+agi_project/
+├── src/
+│   ├── chimera/                 # Original Chimera package
+│   │   ├── cognitive_core/      # Prometheus, Gemini, and local model abstractions
+│   │   ├── agent/               # Agent loop, memory, and tool registry
+│   │   ├── consciousness/       # Narcissus consciousness integration
+│   │   ├── emotion/             # Emotion detection
+│   │   └── rlhf/                # Reward model and RLHF oracle
 │   │
-│   ├── agent/                   # Janus — the agent framework
-│   │   ├── agent.py             #   Agent: perceive→think→act loop
-│   │   ├── memory.py            #   VectorEpisodicMemory (LanceDB), WorkingMemory (deque)
-│   │   └── tool_user.py         #   Tool ABC, ToolRegistry, WebSearchTool, FileSystemTool
-│   │
-│   ├── consciousness/           # Narcissus — self-awareness & metacognition
-│   │   ├── narcissus_core.py    #   CognitiveState, SelfModelingEngine, MetacognitiveObserver
-│   │   ├── integration.py       #   ConsciousnessIntegration (agent-friendly wrapper)
-│   │   └── conscious_agent.py   #   ConsciousnessAwareAgent (Agent + Narcissus)
-│   │
-│   └── rlhf/                    # Reinforcement Learning from Human Feedback
-│       ├── reward_model.py      #   RewardModel (distilbert, trains on CPU)
-│       └── oracle.py            #   RLHFOracle (scores candidates, picks best)
+│   └── chimera_lang/            # LangChain/LangGraph package
+│       ├── agent/               # LangGraph agent and LangChain tools
+│       ├── cognitive_core/      # Ollama/OpenRouter model factory
+│       ├── cli.py               # CLI argument handling
+│       ├── check_prompts.py     # Prompt and tool-check runner
+│       └── ARCHITECTURE.md      # Package architecture
 │
-├── scripts/                     # Utility scripts
-│   ├── collect_preferences.py   #   Interactive RLHF preference collection
-│   ├── train_reward_model.py    #   Train the reward model on preference data
-│   └── verify_data.py           #   Verify data integrity
-│
-├── tests/                       # Test suite
-│   ├── test_agent_logic.py      #   Agent + memory + tool tests
-│   ├── test_consciousness.py    #   Full Narcissus integration tests
-│   └── test_consciousness_simple.py  # Unit tests for consciousness components
-│
-├── pyproject.toml               # Poetry config (agi-chimera v0.2.0)
-├── requirements-submodule.txt   # Lightweight deps (no RLHF/JAX)
-└── Dockerfile                   # Container build
+├── scripts/                     # Preference collection and data utilities
+├── tests/                       # Pytest suite
+├── pyproject.toml               # Poetry package and dependencies
+├── requirements-submodule.txt   # Lightweight dependencies
+└── Dockerfile
 ```
 
 ## Setup
 
-### Option A: Lightweight (no RLHF, no JAX)
-```bash
-pip install -r requirements-submodule.txt
-export CHIMERA_LLM_API_KEY="your_gemini_key"
-```
+Install the project and development dependencies with Poetry:
 
-### Option B: Full install (RLHF + JAX + everything)
-```bash
+```powershell
 poetry install
 poetry shell
-export CHIMERA_LLM_API_KEY="your_gemini_key"
+```
+
+For a lightweight pip-based setup:
+
+```powershell
+python -m pip install -r requirements-submodule.txt
+```
+
+## Run the Chimera Lang Agent
+
+From `agi_project/src/`, run the LangChain/LangGraph agent with a task:
+
+```powershell
+python -m chimera_lang --task "Find a short summary of Project Chimera" --db-path "./chimera_lang_db"
+```
+
+Enable emotion-aware and consciousness integration with `--conscious`:
+
+```powershell
+python -m chimera_lang --task "hi" --conscious --db-path "./chimera_lang_db"
 ```
 
 ## Running Tests
 
-```bash
-# With poetry
+Run the pytest suite:
+
+```powershell
 poetry run pytest tests/ -v
+```
 
-# Without poetry (if you used pip install)
-PYTHONPATH=src pytest tests/ -v
+Without Poetry:
 
+```powershell
+$env:PYTHONPATH = "src"
+python -m pytest tests/ -v
+```
 
+Run the `chimera_lang` prompt checks. Each prompt is launched as a separate conscious CLI process:
 
-# Use this file to run  main Agent
-$env:PYTHON="."
-#then click on run button or 
-python3 agi_project/tests/test_agent_graph.py
-#or
-python3 -m agi_project.tests.test_agent_graph
+```powershell
+cd src
+python -m chimera_lang.check_prompts --db-path "./chimera_lang_prompt_checks_db"
+```
+
+The check runner exercises direct answers, tool calls, emotion-aware responses, and saved-memory recall.
+
+The interactive LangGraph graph test can be started directly:
+
+```powershell
+python tests/test_agent_graph.py
 ```
 ## Key Classes
 
 | Class | Module | Purpose |
 |-------|--------|---------|
-| `PrometheusCognitiveCore` | `cognitive_core.prometheus_core` | Gemini API wrapper, implements `CognitiveCore` ABC |
-| `Agent` | `agent.agent` | Main perceive→think→act loop |
-| `ConsciousnessAwareAgent` | `consciousness.conscious_agent` | Agent + Narcissus self-reflection |
-| `VectorEpisodicMemory` | `agent.memory` | LanceDB-backed semantic memory |
-| `WorkingMemory` | `agent.memory` | Bounded deque (default 20 items) |
-| `ToolRegistry` | `agent.tool_user` | Manages tools, generates JSON schemas for LLM |
-| `NarcissusConsciousnessCore` | `consciousness.narcissus_core` | Orchestrates self-modeling + metacognition |
-| `ConsciousnessIntegration` | `consciousness.integration` | Agent-friendly wrapper for Narcissus |
-| `RewardModel` | `rlhf.reward_model` | Distilbert fine-tuned on preference pairs |
-| `RLHFOracle` | `rlhf.oracle` | Scores candidate responses, selects best |
+| `PrometheusCognitiveCore` | `chimera.cognitive_core.prometheus_core` | Gemini API wrapper |
+| `Agent` | `chimera.agent.agent` | Original perceive-think-act agent loop |
+| `ConsciousnessAwareAgent` | `chimera.consciousness.conscious_agent` | Agent with Narcissus self-reflection |
+| `VectorEpisodicMemory` | `chimera.agent.memory` | LanceDB-backed semantic memory |
+| `WorkingMemory` | `chimera.agent.memory` | Bounded working-memory deque |
+| `ToolRegistry` | `chimera.agent.tool_user` | Tool registration and JSON schemas |
+| `ChimeraLangAgent` | `chimera_lang.agent.agent` | LangGraph agent with LangChain tools |
+| `NarcissusConsciousnessCore` | `chimera.consciousness.narcissus_core` | Cognitive state and metacognition |
+| `RewardModel` | `chimera.rlhf.reward_model` | Distilbert preference reward model |
+| `RLHFOracle` | `chimera.rlhf.oracle` | Candidate scoring and selection |
 
 ## Environment Variables
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `CHIMERA_LLM_API_KEY` | Yes | Gemini API key ([get one free](https://aistudio.google.com/app/apikey)) |
-| `GEMINI_API_KEY` | Fallback | Alternative name for the same key |
+| Variable | Used by | Description |
+|----------|---------|-------------|
+| `CHIMERA_LLM_API_KEY` | `chimera` | Gemini API key ([get one free](https://aistudio.google.com/app/apikey)) |
+| `GEMINI_API_KEY` | `chimera` | Fallback name for the Gemini API key |
+| `CHIMERA_LANG_PROVIDER` | `chimera_lang` | `ollama` or `openrouter`; defaults to `ollama` |
+| `CHIMERA_LANG_MODEL` | `chimera_lang` | Model name for the selected provider |
+| `CHIMERA_LANG_API_KEY` | `chimera_lang` | OpenRouter API key |
+
+Example Ollama configuration:
+
+```powershell
+$env:CHIMERA_LANG_PROVIDER = "ollama"
+$env:CHIMERA_LANG_MODEL = "qwen3.5:0.8b"
+```
+
+Example OpenRouter configuration:
+
+```powershell
+$env:CHIMERA_LANG_PROVIDER = "openrouter"
+$env:CHIMERA_LANG_MODEL = "provider/model-name"
+$env:CHIMERA_LANG_API_KEY = "your_openrouter_api_key"
+```
 
 ## Versioning
 
