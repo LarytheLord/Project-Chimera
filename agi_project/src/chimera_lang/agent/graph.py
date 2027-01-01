@@ -20,11 +20,20 @@ def build_agent_graph(model, tools):
         response = model.invoke(
             [SystemMessage(content=state["system_prompt"]), *state["messages"]]
         )
+        if not getattr(response, "tool_calls", []):
+            print("--- LLM chose to answer without a tool call ---")
         return {"messages": [response]}
 
     tool_node = ToolNode(tools)
 
     def run_tools(state: AgentState):
+        assistant_message = state["messages"][-1]
+        for tool_call in getattr(assistant_message, "tool_calls", []):
+            print(
+                f"--- Calling tool: {tool_call.get('name')} | "
+                f"Arguments: {tool_call.get('args', {})} ---"
+            )
+
         result = tool_node.invoke(state)
         for message in result.get("messages", []):
             content = str(message.content)

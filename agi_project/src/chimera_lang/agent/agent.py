@@ -56,17 +56,31 @@ class ChimeraLangAgent:
             )
             self.consciousness_integration = ConsciousnessIntegration(consciousness_core)
 
-    def _make_system_prompt(self, observation: Any, memories, insights) -> str:
+    def _make_system_prompt(self, observation: Any, memories, insights, emotional_state=None) -> str:
         prompt = [
             "You are Chimera, an autonomous assistant. Decide whether the available tools are useful for this task.",
+            "The current user request is the priority. Do not answer a different task found in memory.",
             "If no tool is useful, answer the user directly. If a tool is useful, call it and use its returned result to decide what to do next.",
             "When the task is complete, answer the user directly. Do not call tools just to end the run.",
+            "Use only the tool needed for the request. If its result fully answers the request, respond with that result and stop; do not inspect unrelated files or directories.",
+            "Use saved experiences only when the user asks about previous work or when an experience directly helps with the current request. Do not bring up unrelated past tasks.",
+            "For requests to list the current directory, call list_current_directory. Do not invent a path or suggest a shell command instead.",
             "Never repeat the same or a near-identical tool call. If a tool reports an error, do not call that tool again; explain the error and continue with what you know.",
             f"Current task or observation:\n{observation}",
-            f"Recent saved experiences, newest first:\n{memories['recent']}",
-            f"Relevant saved experiences:\n{memories['relevant']}",
         ]
-        prompt.append("For questions about previous runs, use the saved experiences as evidence.")
+        if emotional_state:
+            dominant_emotion, confidence = max(
+                emotional_state.items(), key=lambda item: item[1]
+            )
+            prompt.append(
+                f"Emotion detection: {dominant_emotion} ({confidence:.0%}); "
+                f"scores={json.dumps(emotional_state, default=str)}. "
+                "Use this to adapt tone. If the user sounds distressed or overwhelmed, acknowledge that briefly and give one calm, manageable next step."
+            )
+        prompt.append(f"Recent saved experiences, newest first:\n{memories['recent']}")
+        prompt.append(f"Relevant saved experiences:\n{memories['relevant']}")
+        if memories["recent"] or memories["relevant"]:
+            prompt.append("For questions about previous runs, use saved experiences as evidence.")
         if insights:
             prompt.append(f"Self-reflection insights:\n{json.dumps(insights, default=str)}")
             prompt.append("Use recent errors and repeated actions to adapt your approach.")
@@ -86,13 +100,20 @@ class ChimeraLangAgent:
             if self.consciousness_integration
             else {}
         )
+        
         emotional_state = None
         if self.emotion_detector:
             emotional_state = self.emotion_detector.detect_emotion(str(observation))
+            print(f"--- Detected emotional state: {emotional_state} ---")
 
         messages = [HumanMessage(content=str(observation))]
         self.working_memory.add(observation)
-        system_prompt = self._make_system_prompt(observation, memories, insights)
+        system_prompt = self._make_system_prompt(
+            observation,
+            memories,
+            insights,
+            emotional_state=emotional_state,
+        )
         result = self.graph.invoke({
             "messages": messages,
             "system_prompt": system_prompt,

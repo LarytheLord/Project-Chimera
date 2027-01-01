@@ -18,6 +18,14 @@ Add `--conscious` to enable emotion detection and Narcissus self-reflection:
 python -m chimera_lang --task "hi" --conscious --db-path "C:\Users\PRIT TANDEL\Desktop\project\Project-Chimera\chimera_lang_db"
 ```
 
+Run the combined prompt check from `agi_project/src`:
+
+```powershell
+python -m chimera_lang.check_prompts
+```
+
+It runs direct-answer, tool-call, emotion-aware, and saved-memory prompts in sequence, using a separate `chimera_lang_prompt_checks_db` by default.
+
 ## Model configuration
 
 The default provider is Ollama with `qwen3.5:0.8b`:
